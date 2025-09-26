@@ -1,0 +1,61 @@
+services:
+  yourapp-caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    container_name: yourapp-caddy
+    restart: unless-stopped
+    volumes:
+      - ./caddy.json:/etc/caddy/caddy.json
+    command: caddy run --config /etc/caddy/caddy.json
+    environment:
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
+    ports:
+      - 80:80
+      - 443:443
+
+  yourapp-wacthtower:
+    image: containrrr/watchtower:1.7.1
+    container_name: yourapp-watchtower
+    restart: unless-stopped
+    command:
+      - yourapp-app
+      - --cleanup
+      - --trace
+      - --rolling-restart
+      - --interval=30
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - $HOME/.docker/config.json:/config.json
+
+  yourapp-app:
+    image: ghcr.io/username/yourapp:latest
+    container_name: yourapp-app
+    restart: unless-stopped
+    depends_on:
+      yourapp-db:
+        condition: service_healthy
+
+  yourapp-db:
+    image: postgres:latest
+    container_name: ${SERVER_DATABASE_USER}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SERVER_DATABASE_USER}
+      POSTGRES_PASSWORD: ${SERVER_DATABASE_PASS}
+      POSTGRES_DB: ${SERVER_DATABASE_NAME}
+    volumes:
+      - yourapp_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${SERVER_DATABASE_USER} -d ${SERVER_DATABASE_NAME}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  yourapp_db_data:

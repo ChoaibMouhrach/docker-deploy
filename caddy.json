@@ -1,0 +1,68 @@
+{
+  "apps": {
+    "http": {
+      "servers": {
+        "postsm": {
+          "listen": [":80", ":443"],
+          "routes": [
+            {
+              "match": [
+                {
+                  "host": ["yourapp.com", "*.yourapp.com"],
+                  "protocol": "http"
+                }
+              ],
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 301,
+                  "headers": {
+                    "Location": [
+                      "https://{http.request.host}{http.request.uri}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "match": [{ "host": ["app.yourapp.com"] }],
+              "handle": [
+                {
+                  "handler": "reverse_proxy",
+                  "upstreams": [
+                    {
+                      "dial": "postsm-app:3001"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "tls": {
+      "automation": {
+        "policies": [
+          {
+            "subjects": ["yourapp.com", "*.yourapp.com"],
+            "issuers": [
+              {
+                "module": "acme",
+                "email": "example@example.com",
+                "challenges": {
+                  "dns": {
+                    "provider": {
+                      "name": "cloudflare",
+                      "api_token": "{env.CLOUDFLARE_API_TOKEN}"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
